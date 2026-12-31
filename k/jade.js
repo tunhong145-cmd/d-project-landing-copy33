@@ -40,11 +40,15 @@
     $('#months').textContent=$('[data-term][aria-pressed="true"]').dataset.term+' 期';
     roll($('#amount-value'));
     roll($('#payment'));
-    if(kind) pulse(kind);
+    pulse(kind || "init", level);
   }
-  const pulse = kind => window.dispatchEvent(new CustomEvent('jade-pulse',{
-    detail:{kind,level:(range.valueAsNumber - 50000)/2950000}
-  }));
+  const sheet = $('.sheet');
+  const art = $('.hero-art');
+  const water = $('.art .water');
+  const light = $('.art .light');
+  const terms = all('[data-term]');
+  const payment = $('#payment');
+  let lastWave = -Infinity;
 
   decorateQuote();
   range.addEventListener('input',()=>decorateQuote('amount'));
@@ -116,9 +120,8 @@
       range.dispatchEvent(new Event('input'));
     };
   }
-  const art=$('.hero-art');
   art.onclick=()=>{
-    pulse('tap');
+    pulse('tap', Number(sheet.style.getPropertyValue('--ratio')));
     move(art,[{scale:'1'},{scale:'1.028',offset:.33},{scale:'1'}],830);
   };
   art.onpointermove=ev=>{
@@ -129,35 +132,42 @@
   };
   art.onpointerleave=()=>{art.style.removeProperty('--dx');art.style.removeProperty('--dy')};
 
-  // Two independent engraved silk ridges and a fine gilded rim.
-  function engrave() {
-    const svg=$('#ridges');
-    const add=(parent,name,attrs)=>{
-      const node=document.createElementNS(svg.namespaceURI,name);
-      for(const [key,value] of Object.entries(attrs))node.setAttribute(key,value);
-      parent.append(node);
-      return node;
-    };
-    const gold=add(svg,'linearGradient',{id:'foil',x1:0,x2:1,y1:0,y2:0});
-    ['#96ecbb00','#c4ffc5a1','#ffe898','#edfff5','#e3b85b'].forEach((color,i)=>{
-      add(gold,'stop',{offset:i/4,'stop-color':color});
-    });
-    for(let wave=0;wave<2;wave++){
-      const g=add(svg,'g',{fill:'none'});
-      for(let i=0;i<39;i++){
-        const d=wave
-          ? 'M-20 135 C100 153 152 '+(141+i*1.4)+' 226 '+(102+i*.56)+' S352 '+(96+i*.85)+' 420 24'
-          : 'M-5 '+(157+i)+' C145 '+(123+i*.9)+' 157 '+(83+i)+' 225 '+(94+i*1.2)+' S327 '+(86+i*2.2)+' 388 -20';
-        add(g,'path',{d,stroke:i===0?'url(#foil)':wave?'#b5ffcc':'#d8fbbb',
-          opacity:i===0 ? .94 : wave ? .35 : .21,'stroke-width':i===0?1:.48});
-      }
+  // Reflect the quote rendered by app.js. Effects never change the selected amount.
+  function pulse(cause, level) {
+    const index = terms.findIndex(button => button.getAttribute('aria-pressed') === 'true');
+    const monthly = payment.textContent;
+    sheet.style.setProperty('--ratio', level);
+    sheet.querySelector('.monthly').classList.toggle('long', monthly.replace(/\D/g, '').length > 4);
+    $('#monthly').textContent = 'NT$ ' + monthly;
+    $('#annual').textContent = $('#rate').textContent;
+
+    if (reduced.matches || !water.animate) return;
+    art.style.setProperty('--depth', level * .029 + index * .003);
+    if (sheet.querySelector('#calculator').hidden || document.hidden) return;
+    const now = performance.now();
+    if (cause === 'amount' && now - lastWave < 210) return;
+    lastWave = now;
+    const wave = document.createElement('i');
+    water.append(wave);
+    const ring = wave.animate([
+      {opacity:.05,scale:'.2'}, {opacity:1,offset:.16}, {opacity:0,scale:'1.66'}
+    ], {duration:1700,easing:'cubic-bezier(.2,.8,.18,1)'});
+    ring.onfinish = ring.oncancel = () => wave.remove();
+    if (cause !== 'amount') {
+      light.getAnimations().forEach(anim => anim.cancel());
+      light.animate([
+        {transform:'translate(-30%,5%)',opacity:0},
+        {opacity:.88,offset:.38},
+        {transform:'translate(40%,-12%)',opacity:0}
+      ], {duration:1370,easing:'cubic-bezier(.2,.8,.18,1)'});
     }
   }
-  for(const el of all('.cta,.plaque,.choice')){
-    const texture=document.createElement('i');
-    texture.className='strata';
-    texture.setAttribute('aria-hidden','true');
-    el.prepend(texture);
+
+  // Fine engraved threads follow the angle of the slider.
+  const ridges = $('#ridges');
+  for (let i = 0; i < 24; i++) {
+    const path = document.createElementNS(ridges.namespaceURI, 'path');
+    path.setAttribute('d', 'M-14 '+(63+i*2.2)+' C95 '+(149+i*2.1)+' 243 '+(91-i*1.4)+' 362 '+(10+i*1.36));
+    ridges.append(path);
   }
-  engrave();
 })();
